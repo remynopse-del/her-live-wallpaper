@@ -1,25 +1,15 @@
-
-name: Build Android Wallpaper APK
+name: Build Her Live Wallpaper APK
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - 'Her_Live_Wallpaper_Android_Cloud_Build.zip'
-      - '.github/workflows/build.yml'
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Download repository
+      - name: Checkout repository
         uses: actions/checkout@v4
-
-      - name: Extract Android project
-        run: |
-          unzip -o Her_Live_Wallpaper_Android_Cloud_Build.zip -d project
-          find project -name gradlew -type f
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -27,14 +17,179 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Build APK
+      - name: Create Android project
         run: |
-          cd project
-          chmod +x gradlew
-          ./gradlew assembleDebug
+          mkdir -p app/src/main/java/com/herwallpaper
+          mkdir -p app/src/main/res/xml
+
+          cat > settings.gradle <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "HerLiveWallpaper"
+          include ':app'
+          EOF
+
+          cat > build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application' version '8.7.3' apply false
+          }
+          EOF
+
+          cat > gradle.properties <<'EOF'
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          EOF
+
+          cat > app/build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application'
+          }
+          android {
+              namespace 'com.herwallpaper'
+              compileSdk 35
+              defaultConfig {
+                  applicationId 'com.herwallpaper'
+                  minSdk 23
+                  targetSdk 35
+                  versionCode 1
+                  versionName '1.0'
+              }
+          }
+          EOF
+
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-feature android:name="android.software.live_wallpaper" android:required="true"/>
+              <application android:label="Her Live Wallpaper" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+                  <service
+                      android:name=".WallpaperService"
+                      android:label="Her Live Wallpaper"
+                      android:permission="android.permission.BIND_WALLPAPER"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.service.wallpaper.WallpaperService"/>
+                      </intent-filter>
+                      <meta-data android:name="android.service.wallpaper" android:resource="@xml/wallpaper"/>
+                  </service>
+              </application>
+          </manifest>
+          EOF
+
+          cat > app/src/main/res/xml/wallpaper.xml <<'EOF'
+          <wallpaper xmlns:android="http://schemas.android.com/apk/res/android"
+              android:description="@string/wallpaper_description"/>
+          EOF
+
+          mkdir -p app/src/main/res/values
+          cat > app/src/main/res/values/strings.xml <<'EOF'
+          <resources>
+              <string name="app_name">Her Live Wallpaper</string>
+              <string name="wallpaper_description">An interactive character wallpaper</string>
+          </resources>
+          EOF
+
+          cat > app/src/main/java/com/herwallpaper/WallpaperService.java <<'EOF'
+          package com.herwallpaper;
+
+          import android.service.wallpaper.WallpaperService;
+          import android.view.SurfaceHolder;
+          import android.graphics.Canvas;
+          import android.graphics.Paint;
+          import android.graphics.Color;
+          import android.graphics.Typeface;
+          import android.view.MotionEvent;
+
+          public class WallpaperService extends WallpaperService {
+              @Override
+              public Engine onCreateEngine() {
+                  return new WallpaperEngine();
+              }
+
+              class WallpaperEngine extends Engine {
+                  Paint paint = new Paint(3);
+                  String mood = "Hello there!";
+                  float touchX = 0.5f;
+                  boolean visible = false;
+
+                  WallpaperEngine() {
+                      setTouchEventsEnabled(true);
+                  }
+
+                  @Override
+                  public void onVisibilityChanged(boolean isVisible) {
+                      visible = isVisible;
+                      if (visible) draw();
+                  }
+
+                  @Override
+                  public void onTouchEvent(MotionEvent event) {
+                      if (event.getAction() == MotionEvent.ACTION_DOWN) {
+                          float x = event.getX() / Math.max(1, getSurfaceHolder().getSurfaceFrame().width());
+                          touchX = x;
+                          if (x < 0.33f) mood = "You surprised me!";
+                          else if (x < 0.66f) mood = "That tickles!";
+                          else mood = "I'm happy you're here!";
+                          draw();
+                      }
+                  }
+
+                  void draw() {
+                      if (!visible) return;
+                      SurfaceHolder holder = getSurfaceHolder();
+                      Canvas c = null;
+                      try {
+                          c = holder.lockCanvas();
+                          if (c == null) return;
+                          c.drawColor(Color.rgb(28, 23, 40));
+
+                          paint.setColor(Color.rgb(255, 210, 190));
+                          c.drawCircle(c.getWidth()/2f, c.getHeight()*0.34f, c.getWidth()*0.18f, paint);
+
+                          paint.setColor(Color.BLACK);
+                          c.drawOval(c.getWidth()*0.36f, c.getHeight()*0.24f,
+                              c.getWidth()*0.64f, c.getHeight()*0.39f, paint);
+
+                          paint.setColor(Color.WHITE);
+                          paint.setTextAlign(Paint.Align.CENTER);
+                          paint.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+                          paint.setTextSize(48);
+                          c.drawText("Her Live Wallpaper", c.getWidth()/2f, c.getHeight()*0.72f, paint);
+                          paint.setTextSize(36);
+                          c.drawText(mood, c.getWidth()/2f, c.getHeight()*0.78f, paint);
+                      } finally {
+                          if (c != null) holder.unlockCanvasAndPost(c);
+                      }
+                  }
+              }
+          }
+          EOF
+
+          cat > gradle-wrapper.properties <<'EOF'
+          EOF
+
+      - name: Install Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build APK
+        run: gradle assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Her-Live-Wallpaper-APK
-          path: project/**/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/debug/*.apk
+
