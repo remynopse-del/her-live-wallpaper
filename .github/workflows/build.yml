@@ -109,7 +109,7 @@ jobs:
           </resources>
           EOF
 
-          cat > app/src/main/java/com/herwallpaper/WallpaperService.java <<'EOF'
+          cat > app/src/main/java/com/herwallpaper/HerWallpaperService.java <<'EOF'
           package com.herwallpaper;
 
           import android.service.wallpaper.WallpaperService;
@@ -121,6 +121,7 @@ jobs:
           import android.graphics.Typeface;
 
           public class HerWallpaperService extends WallpaperService {
+
               @Override
               public Engine onCreateEngine() {
                   return new WallpaperEngine();
@@ -142,10 +143,14 @@ jobs:
                   @Override
                   public void onTouchEvent(MotionEvent e) {
                       if (e.getAction() == MotionEvent.ACTION_DOWN) {
-                          float x = e.getX() / getSurfaceHolder().getSurfaceFrame().width();
+                          float width = Math.max(1,
+                              getSurfaceHolder().getSurfaceFrame().width());
+                          float x = e.getX() / width;
+
                           mood = x < 0.33f ? "You surprised me!" :
                                  x < 0.66f ? "That tickles!" :
                                  "I'm happy you're here!";
+
                           drawWallpaper();
                       }
                   }
@@ -153,6 +158,7 @@ jobs:
                   void drawWallpaper() {
                       SurfaceHolder h = getSurfaceHolder();
                       Canvas c = null;
+
                       try {
                           c = h.lockCanvas();
                           if (c == null) return;
@@ -160,25 +166,34 @@ jobs:
                           c.drawColor(Color.rgb(28, 23, 40));
 
                           p.setColor(Color.rgb(255, 210, 190));
-                          c.drawCircle(c.getWidth()/2f, c.getHeight()*0.34f,
+                          c.drawCircle(c.getWidth()/2f,
+                              c.getHeight()*0.34f,
                               c.getWidth()*0.18f, p);
 
                           p.setColor(Color.BLACK);
-                          c.drawOval(c.getWidth()*0.36f, c.getHeight()*0.24f,
-                              c.getWidth()*0.64f, c.getHeight()*0.39f, p);
+                          c.drawOval(c.getWidth()*0.36f,
+                              c.getHeight()*0.24f,
+                              c.getWidth()*0.64f,
+                              c.getHeight()*0.39f, p);
 
                           p.setColor(Color.WHITE);
                           p.setTextAlign(Paint.Align.CENTER);
                           p.setTypeface(Typeface.DEFAULT_BOLD);
                           p.setTextSize(48);
+
                           c.drawText("Her Live Wallpaper",
-                              c.getWidth()/2f, c.getHeight()*0.72f, p);
+                              c.getWidth()/2f,
+                              c.getHeight()*0.72f, p);
+
                           p.setTextSize(36);
                           c.drawText(mood,
-                              c.getWidth()/2f, c.getHeight()*0.79f, p);
+                              c.getWidth()/2f,
+                              c.getHeight()*0.79f, p);
 
                       } finally {
-                          if (c != null) h.unlockCanvasAndPost(c);
+                          if (c != null) {
+                              h.unlockCanvasAndPost(c);
+                          }
                       }
                   }
               }
@@ -193,3 +208,4 @@ jobs:
         with:
           name: Her-Live-Wallpaper-APK
           path: app/build/outputs/apk/debug/*.apk
+
