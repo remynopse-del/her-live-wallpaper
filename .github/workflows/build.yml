@@ -83,7 +83,7 @@ jobs:
               <uses-feature android:name="android.software.live_wallpaper" android:required="true"/>
               <application android:label="Her Live Wallpaper">
                   <service
-                      android:name=".WallpaperService"
+                      android:name=".HerWallpaperService"
                       android:label="Her Live Wallpaper"
                       android:permission="android.permission.BIND_WALLPAPER"
                       android:exported="true">
@@ -120,7 +120,7 @@ jobs:
           import android.graphics.Color;
           import android.graphics.Typeface;
 
-          public class WallpaperService extends WallpaperService {
+          public class HerWallpaperService extends WallpaperService {
               @Override
               public Engine onCreateEngine() {
                   return new WallpaperEngine();
